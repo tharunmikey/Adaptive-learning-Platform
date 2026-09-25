@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   login,
   getDashboard,
@@ -24,11 +24,49 @@ const DEMO_ACCOUNTS = {
 
 export default function App() {
   const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem('alp_user')
-    return saved ? JSON.parse(saved) : DEMO_ACCOUNTS.STUDENT
+    try {
+      const saved = localStorage.getItem('alp_user')
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (parsed && typeof parsed === 'object') {
+          const role = (parsed.role || 'STUDENT').toUpperCase()
+          const email = parsed.email || (role === 'TEACHER' ? 'dr.sharma@alp.edu' : role === 'ADMIN' ? 'admin@alp.edu' : 'student001@alp.edu')
+          return {
+            ...parsed,
+            role,
+            email,
+            id: parsed.id || parsed.userId || 7,
+            name: parsed.name || (role === 'TEACHER' ? 'Dr. Sharma (Faculty)' : role === 'ADMIN' ? 'Dean Office (Admin)' : 'Aarav Kumar (Student)')
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Error parsing cached user', e)
+    }
+    return DEMO_ACCOUNTS.STUDENT
   })
+
   const [activeTab, setActiveTab] = useState('overview')
   const [systemHealth, setSystemHealth] = useState({ backend: 'ONLINE', ai: 'ONLINE', blockchain: 'ONLINE' })
+
+  const userRole = (user?.role || 'STUDENT').toUpperCase()
+  const userEmail = user?.email || 'student001@alp.edu'
+  const userDisplayName = userEmail.includes('@') ? userEmail.split('@')[0] : (user?.name || 'Aarav Kumar')
+
+  // Auto-acquire JWT token for current demo user if not present
+  useEffect(() => {
+    const token = localStorage.getItem('alp_token')
+    if (!token && user) {
+      const target = DEMO_ACCOUNTS[userRole] || DEMO_ACCOUNTS.STUDENT
+      login({ email: target.email, password: target.password })
+        .then(res => {
+          if (res?.data?.data?.token) {
+            localStorage.setItem('alp_token', res.data.data.token)
+          }
+        })
+        .catch(() => {})
+    }
+  }, [userRole])
 
   const handleRoleSwitch = async (roleKey) => {
     const target = DEMO_ACCOUNTS[roleKey]
@@ -43,6 +81,7 @@ export default function App() {
     } catch {
       // Fallback local switch if network hiccup
       setUser(target)
+      localStorage.setItem('alp_user', JSON.stringify(target))
       setActiveTab('overview')
     }
   }
@@ -67,7 +106,7 @@ export default function App() {
 
         {user && (
           <nav className="nav-tabs">
-            {user.role === 'STUDENT' && (
+            {userRole === 'STUDENT' && (
               <>
                 <button className={`nav-tab-btn ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveTab('overview')}>
                   📊 Telemetry
@@ -84,7 +123,7 @@ export default function App() {
               </>
             )}
 
-            {user.role === 'TEACHER' && (
+            {userRole === 'TEACHER' && (
               <>
                 <button className={`nav-tab-btn ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveTab('overview')}>
                   👨‍🏫 Class Overview
@@ -98,7 +137,7 @@ export default function App() {
               </>
             )}
 
-            {user.role === 'ADMIN' && (
+            {userRole === 'ADMIN' && (
               <>
                 <button className={`nav-tab-btn ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveTab('overview')}>
                   🏛️ Institutional Analytics
@@ -117,13 +156,13 @@ export default function App() {
         {/* User Badge & Demo Switcher */}
         <div className="user-controls">
           <div className="role-switcher-group" title="Quick Switch Demo Roles">
-            <button className={`role-switch-btn ${user?.role === 'STUDENT' ? 'active' : ''}`} onClick={() => handleRoleSwitch('STUDENT')}>
+            <button className={`role-switch-btn ${userRole === 'STUDENT' ? 'active' : ''}`} onClick={() => handleRoleSwitch('STUDENT')}>
               Student
             </button>
-            <button className={`role-switch-btn ${user?.role === 'TEACHER' ? 'active' : ''}`} onClick={() => handleRoleSwitch('TEACHER')}>
+            <button className={`role-switch-btn ${userRole === 'TEACHER' ? 'active' : ''}`} onClick={() => handleRoleSwitch('TEACHER')}>
               Teacher
             </button>
-            <button className={`role-switch-btn ${user?.role === 'ADMIN' ? 'active' : ''}`} onClick={() => handleRoleSwitch('ADMIN')}>
+            <button className={`role-switch-btn ${userRole === 'ADMIN' ? 'active' : ''}`} onClick={() => handleRoleSwitch('ADMIN')}>
               Admin
             </button>
           </div>
@@ -131,8 +170,8 @@ export default function App() {
           {user ? (
             <>
               <div className="user-meta">
-                <div className="user-name">{user.email.split('@')[0]}</div>
-                <span className={`role-badge ${user.role.toLowerCase()}`}>{user.role}</span>
+                <div className="user-name">{userDisplayName}</div>
+                <span className={`role-badge ${userRole.toLowerCase()}`}>{userRole}</span>
               </div>
               <button className="btn-signout" onClick={handleSignOut}>Sign Out</button>
             </>
@@ -146,14 +185,14 @@ export default function App() {
       <main className="main-viewport">
         {user ? (
           <>
-            {user.role === 'STUDENT' && (
-              <StudentPortal activeTab={activeTab} setActiveTab={setActiveTab} user={user} />
-            )}
-            {user.role === 'TEACHER' && (
+            {userRole === 'TEACHER' && (
               <TeacherPortal activeTab={activeTab} setActiveTab={setActiveTab} user={user} />
             )}
-            {user.role === 'ADMIN' && (
+            {userRole === 'ADMIN' && (
               <AdminPortal activeTab={activeTab} user={user} />
+            )}
+            {userRole !== 'TEACHER' && userRole !== 'ADMIN' && (
+              <StudentPortal activeTab={activeTab} setActiveTab={setActiveTab} user={user} />
             )}
           </>
         ) : (
