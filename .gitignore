@@ -183,4 +183,5 @@ node_modules/
 dist/
 target/
 .pytest_cache/
+scratch/
 

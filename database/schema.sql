@@ -407,6 +407,96 @@ CREATE TABLE audit_log (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
+-- RAG_DOCUMENTS TABLE - Ingested educational course documents for AI retrieval
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS rag_documents (
+    document_id INT PRIMARY KEY AUTO_INCREMENT,
+    title VARCHAR(255) NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    file_path VARCHAR(500),
+    file_size_bytes BIGINT DEFAULT 0,
+    subject VARCHAR(100) NOT NULL,
+    topic VARCHAR(200),
+    total_pages INT DEFAULT 1,
+    chunk_count INT DEFAULT 0,
+    status ENUM('INDEXED', 'PROCESSING', 'FAILED') DEFAULT 'INDEXED',
+    uploaded_by VARCHAR(100) DEFAULT 'Teacher',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_subject (subject),
+    INDEX idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- RAG_CHUNKS TABLE - Chunked and vectorized segments of course documents
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS rag_chunks (
+    chunk_id INT PRIMARY KEY AUTO_INCREMENT,
+    document_id INT,
+    doc_name VARCHAR(255),
+    course_code VARCHAR(50),
+    chapter VARCHAR(200),
+    section VARCHAR(200),
+    content TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (document_id) REFERENCES rag_documents(document_id) ON DELETE CASCADE,
+    INDEX idx_doc_id (document_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- RAG_QUERIES TABLE - Student questions and RAG answers with citations
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS rag_queries (
+    query_id INT PRIMARY KEY AUTO_INCREMENT,
+    student_id INT DEFAULT 1,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    retrieval_used BOOLEAN DEFAULT TRUE,
+    sources JSON,
+    topic VARCHAR(200),
+    latency_ms INT DEFAULT 120,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_student_id (student_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- QUIZ_RESULTS TABLE - Saved student quiz attempts and performance
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS quiz_results (
+    quiz_result_id INT PRIMARY KEY AUTO_INCREMENT,
+    student_id INT DEFAULT 1,
+    topic VARCHAR(200) NOT NULL,
+    total_questions INT NOT NULL,
+    correct_answers INT NOT NULL,
+    score_percentage DECIMAL(5,2) NOT NULL,
+    details JSON,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_student_id (student_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- LEARNING_GAPS TABLE - Dynamic student subject/topic learning gaps
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS learning_gaps (
+    gap_id INT PRIMARY KEY AUTO_INCREMENT,
+    student_id INT NOT NULL,
+    subject_id INT,
+    subject_name VARCHAR(150) NOT NULL,
+    score_percentage DECIMAL(5,2) NOT NULL,
+    weak_topics TEXT NOT NULL,
+    severity ENUM('HIGH', 'MEDIUM', 'LOW') DEFAULT 'MEDIUM',
+    status ENUM('OPEN', 'IN_PROGRESS', 'RESOLVED') DEFAULT 'OPEN',
+    recommended_action TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_student (student_id),
+    INDEX idx_severity (severity)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE OR REPLACE VIEW performance_records AS SELECT * FROM subject_performance;
+CREATE OR REPLACE VIEW learning_activities AS SELECT * FROM learning_activity;
+
+-- ============================================================================
 -- CREATE INDEXES FOR PERFORMANCE OPTIMIZATION
 -- ============================================================================
 

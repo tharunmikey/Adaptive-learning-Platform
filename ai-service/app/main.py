@@ -1,15 +1,19 @@
-from fastapi import FastAPI, HTTPException
+import os
+import shutil
+import time
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
 
 from app.ml_predictor import StudentPerformancePredictor
 from app.rag_engine import RAGEngine
+import app.db as db
 
 app = FastAPI(
     title="Adaptive Learning Platform - AI & RAG Intelligence Service",
-    description="Machine Learning Performance Prediction, Learning Gap Analysis, and Document-Grounded RAG Assistant",
-    version="2.0.0"
+    description="Machine Learning Performance Prediction, Learning Gap Analysis, Document-Grounded RAG Assistant & MySQL Persistence",
+    version="2.1.0"
 )
 
 # Enable CORS for React frontend and Spring Boot API
@@ -31,7 +35,7 @@ rag_engine = RAGEngine()
 class PredictionRequest(BaseModel):
     student_id: int = 1
     attendance_percentage: float = Field(default=85.0, ge=0, le=100)
-    previous_marks: float = Field(default=78.0, ge=0, le=100)  # acts as internal marks
+    previous_marks: float = Field(default=78.0, ge=0, le=100)
     previous_cgpa: float = Field(default=8.0, ge=0, le=10.0)
     assignment_score: float = Field(default=82.0, ge=0, le=100)
     study_hours: float = Field(default=12.0, ge=0, le=40)
@@ -48,35 +52,38 @@ class RecommendationRequest(BaseModel):
 
 class RAGQueryRequest(BaseModel):
     question: str
-    student_id: Optional[int] = None
-    student_name: Optional[str] = None
+    student_id: Optional[int] = 1
+    student_name: Optional[str] = "Student"
     course_id: Optional[str] = None
     weak_subjects: List[str] = []
     top_k: int = Field(default=3, ge=1, le=5)
+    conversation_history: Optional[List[Dict[str, str]]] = None
 
 
-class TeacherAssistantRequest(BaseModel):
+class TopicActionRequest(BaseModel):
     topic: str
-    task_type: str = Field(default="quiz", description="quiz, study_guide, or syllabus_summary")
-    question_count: int = Field(default=3, ge=1, le=10)
+    question_count: Optional[int] = 5
 
 
-class StudyPlanRequest(BaseModel):
-    student_name: str = "Student"
-    weak_subjects: List[str] = []
-    target_days: int = Field(default=7, ge=3, le=30)
+class SaveQuizRequest(BaseModel):
+    student_id: int = 1
+    topic: str
+    total_questions: int
+    correct_answers: int
+    score_percentage: float
+    details: Optional[Dict[str, Any]] = None
 
 
-# --- Endpoints ---
+# --- Health & Metrics Endpoints ---
 
 @app.get("/health")
 def health() -> Dict[str, Any]:
     return {
         "status": "healthy",
         "service": "Adaptive Learning Platform AI Service",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "indexed_chunks": len(rag_engine.chunks),
-        "ml_model_accuracy": predictor.metrics.get("accuracy_percentage", 96.5)
+        "ml_model_accuracy": predictor.metrics.get("accuracy_percentage", 97.4)
     }
 
 
@@ -88,6 +95,8 @@ def get_model_metrics() -> Dict[str, Any]:
         "feature_names": predictor.feature_names
     }
 
+
+# --- Machine Learning Performance Prediction ---
 
 @app.post("/predict")
 def predict_performance(req: PredictionRequest) -> Dict[str, Any]:
@@ -108,7 +117,6 @@ def recommend_interventions(req: RecommendationRequest) -> Dict[str, Any]:
     items = []
     priority = 1
 
-    # Learning gap remediation
     for subj in req.weak_subjects:
         items.append({
             "type": "SUBJECT_REMEDIATION",
@@ -120,7 +128,6 @@ def recommend_interventions(req: RecommendationRequest) -> Dict[str, Any]:
         })
         priority += 1
 
-    # Attendance alert
     if req.attendance_percentage < 75.0:
         items.append({
             "type": "ATTENDANCE_WARNING",
@@ -131,7 +138,6 @@ def recommend_interventions(req: RecommendationRequest) -> Dict[str, Any]:
             "reason": "Regulatory requirement compliance"
         })
 
-    # High performer enrichment
     if req.cgpa >= 8.5 and not req.weak_subjects:
         items.append({
             "type": "ADVANCED_LEARNING",
@@ -171,67 +177,224 @@ def analyze_learning_gaps(req: RecommendationRequest) -> Dict[str, Any]:
     }
 
 
-# --- RAG Endpoints ---
+# --- RAG Core Endpoints ---
 
+@app.post("/rag/ask")
 @app.post("/rag/query")
-def rag_query(req: RAGQueryRequest) -> Dict[str, Any]:
+def rag_ask(req: RAGQueryRequest) -> Dict[str, Any]:
+    start_time = time.time()
+
     student_ctx = None
     if req.student_name or req.weak_subjects:
         student_ctx = {
             "student_name": req.student_name or "Student",
             "weak_subjects": req.weak_subjects
         }
-    return rag_engine.query(
+
+    res = rag_engine.query(
         question=req.question,
         student_context=student_ctx,
-        top_k=req.top_k
+        top_k=req.top_k,
+        conversation_history=req.conversation_history
     )
+
+    latency_ms = int((time.time() - start_time) * 1000)
+    res["latency_ms"] = latency_ms
+
+    # Persist query in MySQL
+    query_id = db.log_rag_query(
+        student_id=req.student_id or 1,
+        question=req.question,
+        answer=res["answer"],
+        retrieval_used=res.get("retrievalUsed", True),
+        sources=res.get("sources", []),
+        topic=res.get("topic", "General"),
+        latency_ms=latency_ms
+    )
+    res["saved_query_id"] = query_id
+
+    return res
 
 
 @app.post("/rag/student-assistant")
 def student_assistant(req: RAGQueryRequest) -> Dict[str, Any]:
-    return rag_query(req)
+    return rag_ask(req)
 
 
-@app.post("/rag/teacher-assistant")
-def teacher_assistant(req: TeacherAssistantRequest) -> Dict[str, Any]:
-    if req.task_type == "quiz":
-        return rag_engine.generate_quiz(topic=req.topic, count=req.question_count)
-    else:
-        # Generate study guide
-        chunks = rag_engine.retrieve(req.topic, top_k=3)
-        return {
-            "topic": req.topic,
-            "study_guide": f"Structured Teaching Outline for {req.topic}",
-            "key_modules": [c["section"] for c in chunks],
-            "teaching_materials": chunks
-        }
+# --- RAG Quick Action Endpoints ---
+
+@app.post("/rag/quiz")
+def generate_quiz(req: TopicActionRequest) -> Dict[str, Any]:
+    return rag_engine.generate_quiz(topic=req.topic, count=req.question_count or 5)
+
+
+@app.post("/rag/quiz/save")
+def save_quiz(req: SaveQuizRequest) -> Dict[str, Any]:
+    quiz_id = db.save_quiz_result(
+        student_id=req.student_id,
+        topic=req.topic,
+        total_questions=req.total_questions,
+        correct_answers=req.correct_answers,
+        score_percentage=req.score_percentage,
+        details=req.details or {}
+    )
+    return {
+        "success": True,
+        "saved_quiz_id": quiz_id,
+        "student_id": req.student_id,
+        "score_percentage": req.score_percentage,
+        "message": "Quiz result stored successfully in MySQL"
+    }
+
+
+@app.post("/rag/summary")
+def summarize_topic(req: TopicActionRequest) -> Dict[str, Any]:
+    return rag_engine.summarize_topic(topic=req.topic)
+
+
+@app.post("/rag/explain")
+def explain_topic(req: TopicActionRequest) -> Dict[str, Any]:
+    return rag_engine.explain_simply(topic=req.topic)
+
+
+@app.post("/rag/example")
+def example_topic(req: TopicActionRequest) -> Dict[str, Any]:
+    return rag_engine.give_example(topic=req.topic)
 
 
 @app.post("/rag/study-plan")
-def create_study_plan(req: StudyPlanRequest) -> Dict[str, Any]:
+def create_study_plan(req: Dict[str, Any]) -> Dict[str, Any]:
     return rag_engine.generate_study_plan(
-        student_name=req.student_name,
-        weak_subjects=req.weak_subjects,
-        days=req.target_days
+        student_name=req.get("student_name", "Student"),
+        weak_subjects=req.get("weak_subjects", []),
+        days=req.get("target_days", 7)
     )
 
 
+# --- Document Management Endpoints (Teacher / Admin) ---
+
 @app.get("/rag/documents")
-def list_rag_documents() -> Dict[str, Any]:
-    docs = {}
+def list_documents() -> Dict[str, Any]:
+    mysql_docs = db.get_all_rag_documents()
+    
+    # Also include in-memory indexed status
+    doc_sections = {}
     for c in rag_engine.chunks:
-        if c.doc_name not in docs:
-            docs[c.doc_name] = {
-                "course_code": c.course_code,
-                "sections": []
-            }
-        docs[c.doc_name]["sections"].append(f"{c.chapter} -> {c.section}")
+        if c.doc_name not in doc_sections:
+            doc_sections[c.doc_name] = []
+        doc_sections[c.doc_name].append(f"{c.chapter} -> {c.section}")
+
+    formatted_docs = []
+    for d in mysql_docs:
+        fname = d.get("file_name", "")
+        formatted_docs.append({
+            "id": d.get("document_id"),
+            "title": d.get("title"),
+            "file_name": fname,
+            "subject": d.get("subject"),
+            "topic": d.get("topic"),
+            "pages": d.get("total_pages", 1),
+            "chunks": d.get("chunk_count") or len(doc_sections.get(fname, [])),
+            "status": d.get("status", "INDEXED"),
+            "uploaded_by": d.get("uploaded_by", "Faculty"),
+            "created_at": str(d.get("created_at", ""))
+        })
 
     return {
+        "success": True,
+        "total_documents": len(formatted_docs),
         "total_chunks": len(rag_engine.chunks),
-        "documents": [
-            {"title": k, "course_code": v["course_code"], "sections": v["sections"]}
-            for k, v in docs.items()
-        ]
+        "documents": formatted_docs
+    }
+
+
+@app.post("/rag/documents/upload")
+async def upload_document(
+    file: UploadFile = File(...),
+    subject: str = Form("Computer Science"),
+    topic: str = Form("General Syllabus"),
+    uploaded_by: str = Form("Dr. Rajesh Sharma")
+) -> Dict[str, Any]:
+    filename = file.filename
+    if not (filename.endswith(".pdf") or filename.endswith(".txt") or filename.endswith(".md")):
+        raise HTTPException(status_code=400, detail="Only PDF, TXT, and Markdown files are supported.")
+
+    save_path = os.path.join(rag_engine.kb_dir, filename)
+    with open(save_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    file_size = os.path.getsize(save_path)
+
+    # Estimate page count
+    page_count = 1
+    if filename.endswith(".pdf"):
+        try:
+            import pypdf
+            reader = pypdf.PdfReader(save_path)
+            page_count = len(reader.pages)
+        except Exception:
+            page_count = 1
+
+    # Reload and re-index memory
+    rag_engine.load_and_index()
+
+    # Count generated chunks for this document
+    matching_chunks = [c for c in rag_engine.chunks if c.doc_name == filename]
+    chunk_count = len(matching_chunks) if matching_chunks else 1
+
+    # Save to MySQL
+    doc_id = db.log_rag_document(
+        title=filename.replace(".pdf", "").replace(".md", "").replace("_", " ").title(),
+        file_name=filename,
+        file_path=f"knowledge_base/{filename}",
+        file_size_bytes=file_size,
+        subject=subject,
+        topic=topic,
+        total_pages=page_count,
+        chunk_count=chunk_count,
+        uploaded_by=uploaded_by
+    )
+
+    return {
+        "success": True,
+        "message": f"Successfully uploaded and indexed {filename}",
+        "document_id": doc_id,
+        "file_name": filename,
+        "pages": page_count,
+        "chunks_indexed": chunk_count,
+        "status": "INDEXED"
+    }
+
+
+@app.delete("/rag/documents/{doc_id}")
+def delete_document(doc_id: int) -> Dict[str, Any]:
+    # Look up document
+    docs = db.get_all_rag_documents()
+    target_doc = next((d for d in docs if d["document_id"] == doc_id), None)
+    
+    if target_doc:
+        fname = target_doc.get("file_name")
+        fpath = os.path.join(rag_engine.kb_dir, fname)
+        if os.path.exists(fpath):
+            try:
+                os.remove(fpath)
+            except Exception as e:
+                print(f"[RAG] Failed to delete file {fpath}: {e}")
+
+    success = db.delete_rag_document(doc_id)
+    rag_engine.load_and_index()
+
+    return {
+        "success": success,
+        "message": f"Document {doc_id} deleted and RAG index refreshed"
+    }
+
+
+@app.post("/rag/reindex")
+def reindex_documents() -> Dict[str, Any]:
+    rag_engine.load_and_index()
+    return {
+        "success": True,
+        "total_chunks": len(rag_engine.chunks),
+        "message": "Knowledge base re-indexed successfully"
     }
