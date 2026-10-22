@@ -41,7 +41,7 @@ public class SecurityConfig {
                 .csrf().disable()
                 .cors().and()
                 .authorizeHttpRequests(auth -> auth
-                        .antMatchers("/auth/**", "/swagger-ui/**", "/v3/api-docs/**", "/actuator/**", "/health").permitAll()
+                        .antMatchers("/", "/health", "/auth/**", "/swagger-ui/**", "/v3/api-docs/**", "/actuator/**").permitAll()
                         .anyRequest().authenticated())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
