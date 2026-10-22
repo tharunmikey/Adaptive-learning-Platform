@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
 
 from app.ml_predictor import StudentPerformancePredictor
+from app.deep_learning_engine import DeepLearningEngine
 from app.rag_engine import RAGEngine
 import app.db as db
 
@@ -27,6 +28,7 @@ app.add_middleware(
 
 # Initialize engines
 predictor = StudentPerformancePredictor()
+dl_engine = DeepLearningEngine()
 rag_engine = RAGEngine()
 
 
@@ -110,6 +112,57 @@ def predict_performance(req: PredictionRequest) -> Dict[str, Any]:
         student_id=req.student_id
     )
     return result
+
+
+# --- Deep Learning Neural Prediction & Simulation Endpoints ---
+
+class DeepSimulationRequest(BaseModel):
+    base_attendance: float = Field(default=80.0, ge=0, le=100)
+    base_cgpa: float = Field(default=8.0, ge=0, le=10.0)
+    base_internal: float = Field(default=75.0, ge=0, le=100)
+    base_assignment: float = Field(default=80.0, ge=0, le=100)
+    base_study_hours: float = Field(default=12.0, ge=0, le=50)
+    base_quiz: float = Field(default=75.0, ge=0, le=100)
+
+
+class CohortAnalysisRequest(BaseModel):
+    students: List[Dict[str, Any]]
+
+
+@app.post("/deep-learning/predict")
+def deep_learning_predict(req: PredictionRequest) -> Dict[str, Any]:
+    return dl_engine.predict(
+        attendance=req.attendance_percentage,
+        previous_cgpa=req.previous_cgpa,
+        internal_marks=req.previous_marks,
+        assignment_score=req.assignment_score,
+        study_hours=req.study_hours,
+        quiz_average=req.quiz_average,
+        student_id=req.student_id
+    )
+
+
+@app.post("/deep-learning/simulate")
+def deep_learning_simulate(req: DeepSimulationRequest) -> Dict[str, Any]:
+    return dl_engine.simulate_what_if(
+        base_attendance=req.base_attendance,
+        base_cgpa=req.base_cgpa,
+        base_internal=req.base_internal,
+        base_assignment=req.base_assignment,
+        base_study_hours=req.base_study_hours,
+        base_quiz=req.base_quiz
+    )
+
+
+@app.get("/deep-learning/architecture")
+def deep_learning_architecture() -> Dict[str, Any]:
+    return dl_engine.get_architecture()
+
+
+@app.post("/deep-learning/cohort")
+def deep_learning_cohort(req: CohortAnalysisRequest) -> Dict[str, Any]:
+    return dl_engine.analyze_cohort(req.students)
+
 
 
 @app.post("/recommend")

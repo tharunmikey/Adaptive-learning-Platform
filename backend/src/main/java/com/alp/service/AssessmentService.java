@@ -53,9 +53,16 @@ public class AssessmentService {
         Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found with id: " + studentId));
         Assessment assessment = getAssessmentById(assessmentId);
-        result.setStudent(student);
-        result.setAssessment(assessment);
-        result.calculatePercentage(assessment.getTotalMarks());
-        return resultRepository.save(result);
+
+        java.util.Optional<AssessmentResult> existingOpt = resultRepository.findByStudentAndAssessment(studentId, assessmentId);
+        AssessmentResult target = existingOpt.orElse(result);
+        target.setStudent(student);
+        target.setAssessment(assessment);
+        target.setObtainedMarks(result.getObtainedMarks());
+        if (result.getGrade() != null) target.setGrade(result.getGrade());
+        if (result.getFeedback() != null) target.setFeedback(result.getFeedback());
+        if (result.getResultStatus() != null) target.setResultStatus(result.getResultStatus());
+        target.calculatePercentage(assessment.getTotalMarks());
+        return resultRepository.save(target);
     }
 }

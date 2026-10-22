@@ -25,6 +25,7 @@ spring:
   jackson:
     serialization:
       write-dates-as-timestamps: false
+      fail-on-empty-beans: false
     deserialization:
       fail-on-unknown-properties: false
   mvc:

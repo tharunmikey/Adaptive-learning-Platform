@@ -19,24 +19,30 @@ import java.time.LocalDateTime;
  * @version 1.0.0
  * @since August 2026
  */
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 @Entity
 @Table(name = "attendance")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Attendance {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "attendance_id")
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "student_id", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "attendances", "assessments", "gapAnalyses", "learningPaths", "notifications", "blockchainCertificates"})
     private Student student;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "course_id", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "attendances", "assessments", "courseMaterials", "subjects", "announcements", "enrolledStudents"})
     private Course course;
 
     @Column(name = "attendance_date", nullable = false)

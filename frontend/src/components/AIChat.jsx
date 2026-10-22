@@ -2,6 +2,149 @@ import React, { useState, useRef, useEffect } from 'react'
 import { askRAG, generateQuiz, summarizeTopic, explainSimply, giveExample } from '../services/api'
 import QuizModal from './QuizModal'
 
+function FormattedText({ content }) {
+  if (!content) return null
+  const parts = content.split(/(```[\s\S]*?```)/g)
+
+  return (
+    <div className="formatted-chat-text" style={{ lineHeight: '1.65', fontSize: '0.92rem' }}>
+      {parts.map((part, pIdx) => {
+        if (part.startsWith('```') && part.endsWith('```')) {
+          const lines = part.slice(3, -3).trim().split('\n')
+          const lang = lines[0].match(/^[a-zA-Z0-9_-]+$/) ? lines[0] : ''
+          const code = lang ? lines.slice(1).join('\n') : lines.join('\n')
+
+          return (
+            <div key={pIdx} style={{
+              backgroundColor: '#0f172a',
+              color: '#f8fafc',
+              borderRadius: '8px',
+              margin: '0.8rem 0',
+              overflow: 'hidden',
+              border: '1px solid #334155'
+            }}>
+              {lang && (
+                <div style={{
+                  padding: '4px 12px',
+                  backgroundColor: '#1e293b',
+                  color: '#94a3b8',
+                  fontSize: '0.72rem',
+                  fontFamily: 'monospace',
+                  textTransform: 'uppercase',
+                  borderBottom: '1px solid #334155'
+                }}>
+                  {lang}
+                </div>
+              )}
+              <pre style={{
+                margin: 0,
+                padding: '12px 16px',
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                fontSize: '0.82rem',
+                overflowX: 'auto',
+                lineHeight: '1.5'
+              }}>
+                <code>{code}</code>
+              </pre>
+            </div>
+          )
+        }
+
+        const lines = part.split('\n')
+        return (
+          <div key={pIdx}>
+            {lines.map((line, lIdx) => {
+              const trimmed = line.trim()
+              if (!trimmed) return <div key={lIdx} style={{ height: '0.4rem' }} />
+
+              if (trimmed.startsWith('### ')) {
+                return (
+                  <h4 key={lIdx} style={{
+                    fontSize: '1.05rem',
+                    fontWeight: 700,
+                    color: '#0f172a',
+                    marginTop: lIdx > 0 ? '0.8rem' : '0.2rem',
+                    marginBottom: '0.35rem'
+                  }}>
+                    {trimmed.replace(/^###\s+/, '')}
+                  </h4>
+                )
+              }
+              if (trimmed.startsWith('## ')) {
+                return (
+                  <h3 key={lIdx} style={{
+                    fontSize: '1.15rem',
+                    fontWeight: 800,
+                    color: '#0f172a',
+                    marginTop: lIdx > 0 ? '0.9rem' : '0.2rem',
+                    marginBottom: '0.35rem'
+                  }}>
+                    {trimmed.replace(/^##\s+/, '')}
+                  </h3>
+                )
+              }
+
+              const isBullet = trimmed.startsWith('- ') || trimmed.startsWith('• ')
+              const isNumbered = /^\d+\.\s+/.test(trimmed)
+
+              const renderSpans = (str) => {
+                const tokens = str.split(/(\*\*.*?\*\*|`.*?`)/g)
+                return tokens.map((token, tIdx) => {
+                  if (token.startsWith('**') && token.endsWith('**')) {
+                    return <strong key={tIdx} style={{ color: '#0f172a', fontWeight: 650 }}>{token.slice(2, -2)}</strong>
+                  }
+                  if (token.startsWith('`') && token.endsWith('`')) {
+                    return (
+                      <code key={tIdx} style={{
+                        backgroundColor: 'rgba(5, 150, 105, 0.08)',
+                        color: '#047857',
+                        padding: '2px 5px',
+                        borderRadius: '4px',
+                        fontSize: '0.85em',
+                        fontFamily: 'monospace'
+                      }}>
+                        {token.slice(1, -1)}
+                      </code>
+                    )
+                  }
+                  return token
+                })
+              }
+
+              if (isBullet) {
+                return (
+                  <div key={lIdx} style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.25rem', paddingLeft: '0.4rem' }}>
+                    <span style={{ color: '#059669', fontWeight: 700 }}>•</span>
+                    <div>{renderSpans(trimmed.replace(/^[-•]\s+/, ''))}</div>
+                  </div>
+                )
+              }
+
+              if (isNumbered) {
+                const match = trimmed.match(/^(\d+\.)\s+(.*)/)
+                if (match) {
+                  return (
+                    <div key={lIdx} style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.25rem', paddingLeft: '0.4rem' }}>
+                      <span style={{ color: '#059669', fontWeight: 600, minWidth: '1.2rem' }}>{match[1]}</span>
+                      <div>{renderSpans(match[2])}</div>
+                    </div>
+                  )
+                }
+              }
+
+              return (
+                <p key={lIdx} style={{ marginBottom: '0.35rem', color: '#1e293b' }}>
+                  {renderSpans(trimmed)}
+                </p>
+              )
+            })}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function AIChat({ studentId = 1, studentName = 'Student', weakSubjects = [] }) {
   const [messages, setMessages] = useState([
     {
@@ -200,9 +343,7 @@ export default function AIChat({ studentId = 1, studentName = 'Student', weakSub
         {messages.map((m) => (
           <div key={m.id} className={`chat-message ${m.role}`}>
             <div className="chat-bubble">
-              <div style={{ whiteSpace: 'pre-wrap', lineHeight: '1.6' }}>
-                {m.text}
-              </div>
+              <FormattedText content={m.text} />
 
               {/* RAG Sources Citations */}
               {m.role === 'ai' && m.sources && m.sources.length > 0 && (

@@ -4,6 +4,7 @@ import json
 from typing import List, Dict, Any, Optional
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+from app.llm_engine import LLMEngine
 
 try:
     import pypdf
@@ -184,60 +185,24 @@ class RAGEngine:
         
         retrieved_chunks = self.retrieve(resolved_question, top_k=top_k)
 
-        # Determine if we have a solid match in local documents
-        is_grounded = bool(retrieved_chunks and retrieved_chunks[0]["similarity_score"] >= 0.07)
+        # Call universal LLM / autonomous reasoning engine
+        llm_result = LLMEngine.answer_query(
+            question=resolved_question,
+            retrieved_chunks=retrieved_chunks,
+            student_context=student_context,
+            conversation_history=conversation_history
+        )
 
-        if is_grounded:
-            top_chunk = retrieved_chunks[0]
-            sources = []
-            context_snippets = []
-            for c in retrieved_chunks:
-                sources.append({
-                    "document": c["document"],
-                    "course_code": c["course_code"],
-                    "chapter": c["chapter"],
-                    "section": c["section"],
-                    "page": c.get("page", 1),
-                    "relevance": f"{int(c['similarity_score'] * 100)}%"
-                })
-                context_snippets.append(f"[{c['section']} ({c['chapter']})]\n{c['content']}")
-
-            # Personalization prefix
-            personalized_prefix = ""
-            if student_context:
-                weak_subjects = student_context.get("weak_subjects", [])
-                student_name = student_context.get("student_name", "Student")
-                if weak_subjects:
-                    weak_str = ", ".join(weak_subjects)
-                    personalized_prefix = f"💡 *Personalized note for {student_name}:* We noticed {weak_str} is in your active learning gaps. Here is a clear concept-first breakdown:\n\n"
-
-            answer = f"{personalized_prefix}{self._synthesize_answer(resolved_question, context_snippets, top_chunk)}"
-            confidence = min(0.98, max(0.70, top_chunk["similarity_score"] * 1.6))
-            retrieval_used = True
-            topic = top_chunk["section"]
-        else:
-            # Fallback to general educational knowledge
-            sources = [{
-                "document": "General AI Knowledge Base",
-                "chapter": "General Educational Curriculum",
-                "section": "Academic Fundamentals",
-                "page": "N/A",
-                "relevance": "General Knowledge"
-            }]
-            answer = self._generate_general_educational_answer(resolved_question)
-            confidence = 0.85
-            retrieval_used = False
-            topic = resolved_question.split()[0] if resolved_question else "General"
-
+        topic = llm_result.get("topic", "General")
         follow_ups = self._generate_follow_ups(topic)
 
         return {
             "question": question,
             "resolved_question": resolved_question,
-            "answer": answer,
-            "sources": sources,
-            "retrievalUsed": retrieval_used,
-            "confidence": round(confidence, 2),
+            "answer": llm_result["answer"],
+            "sources": llm_result["sources"],
+            "retrievalUsed": llm_result["retrievalUsed"],
+            "confidence": 0.95 if llm_result["retrievalUsed"] else 0.88,
             "topic": topic,
             "follow_up_questions": follow_ups
         }
@@ -378,7 +343,55 @@ class RAGEngine:
             ]
         }
 
+    def summarize_topic(self, topic: str) -> Dict[str, Any]:
+        ext = LLMEngine.call_external_llm(
+            prompt=f"Provide a structured executive summary of the academic topic '{topic}'. Include: 1. Core Definition, 2. Critical Invariants/Properties, 3. Practical Usage, 4. Exam Notes.",
+            system_prompt="You are an expert academic tutor summarizing university course concepts in concise Markdown."
+        )
+        if ext:
+            return {
+                "topic": topic,
+                "summary": ext,
+                "key_points": [
+                    f"Core definition and scope of {topic}",
+                    "Critical operational properties and rules",
+                    "Real-world application patterns",
+                    "High-yield exam review takeaways"
+                ]
+            }
+
+        chunks = self.retrieve(topic, top_k=2)
+        summary_text = (
+            f"### Executive Summary: {topic}\n\n"
+            f"**1. Core Definition:** Essential academic formulation covering foundational terminology and structural boundaries.\n"
+            f"**2. Critical Invariants:** Invariant rules, computational complexity, and conditions required for proper operation.\n"
+            f"**3. Exam & Interview Focus:** High-frequency topics tested in semester examinations and technical evaluations.\n"
+            f"**4. Remediation Action:** Complete the 5-question review quiz and solve 2 practice problems to seal conceptual retention."
+        )
+        if chunks:
+            summary_text += f"\n\n**Referenced Syllabus:** {chunks[0]['document']} ({chunks[0]['section']})"
+        return {
+            "topic": topic,
+            "summary": summary_text,
+            "key_points": [
+                f"Thoroughly understand the core definition of {topic}",
+                "Identify boundary conditions and edge cases",
+                "Review time and space complexity constraints",
+                "Practice active recall using the self-assessment quiz"
+            ]
+        }
+
     def explain_simply(self, topic: str) -> Dict[str, Any]:
+        ext = LLMEngine.call_external_llm(
+            prompt=f"Explain '{topic}' simply using an intuitive beginner-friendly analogy (ELI5 style). Include 3 simple golden rules.",
+            system_prompt="You are an expert teacher who explains complex technical concepts simply to beginners using relatable real-life analogies."
+        )
+        if ext:
+            return {
+                "topic": topic,
+                "explanation": ext
+            }
+
         return {
             "topic": topic,
             "explanation": (
@@ -394,6 +407,16 @@ class RAGEngine:
         }
 
     def give_example(self, topic: str) -> Dict[str, Any]:
+        ext = LLMEngine.call_external_llm(
+            prompt=f"Provide a concrete, practical code example or real-world walkthrough for the topic '{topic}'. Format with code blocks where appropriate.",
+            system_prompt="You are an expert programming and engineering educator providing practical examples with code and step-by-step walkthroughs."
+        )
+        if ext:
+            return {
+                "topic": topic,
+                "example": ext
+            }
+
         t = topic.lower()
         if "normal" in t or "dbms" in t or "database" in t:
             code_or_example = (

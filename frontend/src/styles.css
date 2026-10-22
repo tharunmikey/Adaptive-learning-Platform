@@ -1,5 +1,5 @@
 /* ============================================================================
-   ADAPTIVE LEARNING PLATFORM (PRJ_646) - EDUCATIONAL SAAS DESIGN SYSTEM
+   ADAPTIVE LEARNING PLATFORM - ENTERPRISE EDUCATIONAL DESIGN SYSTEM
    Palette: Crisp White/Cream Background · Charcoal Typography · Emerald Accent
    ============================================================================ */
 
@@ -138,31 +138,54 @@ body {
   gap: 1rem;
 }
 
-/* Demo Role Switcher in Navbar */
-.demo-role-pills {
-  display: flex;
-  background-color: #f1f5f9;
-  padding: 3px;
+/* Dedicated Portal Indicator in Navbar */
+.portal-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 5px 12px;
   border-radius: var(--radius-full);
-  border: 1px solid var(--border-subtle);
-}
-
-.role-pill-btn {
-  padding: 4px 12px;
   font-size: 0.78rem;
   font-weight: 600;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  border-radius: var(--radius-full);
-  cursor: pointer;
-  transition: all 0.15s ease;
+  letter-spacing: 0.2px;
+  transition: all 0.2s ease;
 }
 
-.role-pill-btn.active {
-  background-color: var(--bg-surface);
-  color: var(--primary-emerald);
-  box-shadow: var(--shadow-sm);
+.portal-indicator-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.portal-indicator.student {
+  background-color: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+.portal-indicator.student .portal-indicator-dot {
+  background-color: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.5);
+}
+
+.portal-indicator.teacher {
+  background-color: #eff6ff;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+.portal-indicator.teacher .portal-indicator-dot {
+  background-color: #3b82f6;
+  box-shadow: 0 0 6px rgba(59, 130, 246, 0.5);
+}
+
+.portal-indicator.admin {
+  background-color: #faf5ff;
+  color: #6b21a8;
+  border: 1px solid #e9d5ff;
+}
+.portal-indicator.admin .portal-indicator-dot {
+  background-color: #a855f7;
+  box-shadow: 0 0 6px rgba(168, 85, 247, 0.5);
 }
 
 .user-profile-badge {

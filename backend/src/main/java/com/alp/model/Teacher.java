@@ -21,11 +21,14 @@ import java.util.List;
  * @version 1.0.0
  * @since August 2026
  */
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 @Entity
 @DiscriminatorValue("TEACHER")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Teacher extends User {
 
     @NotBlank(message = "Employee ID is required")
@@ -53,9 +56,11 @@ public class Teacher extends User {
     @Column(name = "is_approved")
     private Boolean isApproved = true;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @OneToMany(mappedBy = "teacher", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Course> coursesTaught = new ArrayList<>();
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @OneToMany(mappedBy = "createdBy_user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Assessment> assessmentsCreated = new ArrayList<>();
 

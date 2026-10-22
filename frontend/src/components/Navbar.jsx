@@ -1,23 +1,8 @@
 import React from 'react'
-import { useNavigate } from 'react-router-dom'
 
-export const DEMO_ACCOUNTS = {
-  STUDENT: { email: 'student001@alp.edu', password: 'password123', name: 'Aarav Kumar (Student)', role: 'STUDENT', id: 7 },
-  TEACHER: { email: 'dr.sharma@alp.edu', password: 'password123', name: 'Dr. Rajesh Sharma (Faculty)', role: 'TEACHER', id: 2 },
-  ADMIN: { email: 'admin@alp.edu', password: 'password123', name: 'Dean Office (Admin)', role: 'ADMIN', id: 1 }
-}
-
-export default function Navbar({ user, onRoleSwitch, onSignOut }) {
-  const navigate = useNavigate()
+export default function Navbar({ user, onSignOut }) {
   const role = (user?.role || 'STUDENT').toUpperCase()
-  const displayName = user?.name || user?.email?.split('@')[0] || 'User'
-
-  const handleRoleClick = (roleKey) => {
-    onRoleSwitch(roleKey)
-    if (roleKey === 'STUDENT') navigate('/student/dashboard')
-    else if (roleKey === 'TEACHER') navigate('/teacher/dashboard')
-    else if (roleKey === 'ADMIN') navigate('/admin/dashboard')
-  }
+  const displayName = user?.name || user?.firstName ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : (user?.email?.split('@')[0] || 'User')
 
   return (
     <header className="navbar">
@@ -25,31 +10,20 @@ export default function Navbar({ user, onRoleSwitch, onSignOut }) {
         <div className="nav-brand-logo">ALP</div>
         <div className="nav-brand-text">
           <h1>Adaptive Learning Platform</h1>
-          <p>PRJ_646 · AI Analytics · RAG Assistant · Blockchain</p>
+          <p>Intelligent Adaptive Learning System</p>
         </div>
       </div>
 
       <div className="nav-right">
-        {/* Quick Demo Switcher */}
-        <div className="demo-role-pills" title="Quick switch demo personas">
-          <button
-            className={`role-pill-btn ${role === 'STUDENT' ? 'active' : ''}`}
-            onClick={() => handleRoleClick('STUDENT')}
-          >
-            👨‍🎓 Student
-          </button>
-          <button
-            className={`role-pill-btn ${role === 'TEACHER' ? 'active' : ''}`}
-            onClick={() => handleRoleClick('TEACHER')}
-          >
-            👩‍🏫 Teacher
-          </button>
-          <button
-            className={`role-pill-btn ${role === 'ADMIN' ? 'active' : ''}`}
-            onClick={() => handleRoleClick('ADMIN')}
-          >
-            🏛️ Admin
-          </button>
+        {/* Dedicated Portal Badge */}
+        <div className={`portal-indicator ${role.toLowerCase()}`}>
+          <span className="portal-indicator-dot"></span>
+          <span className="portal-indicator-icon">
+            {role === 'TEACHER' ? '👩‍🏫' : role === 'ADMIN' ? '🏛️' : '🎓'}
+          </span>
+          <span className="portal-indicator-text">
+            {role === 'TEACHER' ? 'Faculty Portal' : role === 'ADMIN' ? 'Admin Console' : 'Student Portal'}
+          </span>
         </div>
 
         {user && (

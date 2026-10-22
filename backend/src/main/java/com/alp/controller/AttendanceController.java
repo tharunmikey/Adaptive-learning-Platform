@@ -60,6 +60,21 @@ public class AttendanceController {
 
     @PostMapping
     public ResponseEntity<ApiResponse<Attendance>> recordAttendance(@RequestBody Attendance attendance) {
+        if (attendance.getStudent() != null && attendance.getStudent().getId() != null &&
+            attendance.getCourse() != null && attendance.getCourse().getId() != null &&
+            attendance.getAttendanceDate() != null) {
+            List<Attendance> existing = attendanceRepository.findByDateRange(
+                attendance.getStudent().getId(), attendance.getAttendanceDate(), attendance.getAttendanceDate()
+            );
+            for (Attendance a : existing) {
+                if (a.getCourse() != null && a.getCourse().getId().equals(attendance.getCourse().getId())) {
+                    a.setIsPresent(attendance.getIsPresent());
+                    a.setStatus(attendance.getStatus());
+                    a.setRemarks(attendance.getRemarks());
+                    return ResponseEntity.ok(ApiResponse.success("Attendance updated successfully", attendanceRepository.save(a)));
+                }
+            }
+        }
         Attendance saved = attendanceRepository.save(attendance);
         return ResponseEntity.ok(ApiResponse.success("Attendance recorded successfully", saved));
     }

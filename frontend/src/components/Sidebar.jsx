@@ -27,7 +27,11 @@ export default function Sidebar({ role = 'STUDENT' }) {
               <span>Assessments</span>
             </NavLink>
 
-            <span className="sidebar-section-label" style={{ marginTop: '0.75rem' }}>AI Intelligence</span>
+            <span className="sidebar-section-label" style={{ marginTop: '0.75rem' }}>AI & Deep Learning</span>
+            <NavLink to="/student/deep-learning" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <span className="link-icon">🧠</span>
+              <span>Deep Learning Simulator</span>
+            </NavLink>
             <NavLink to="/student/analytics" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
               <span className="link-icon">📈</span>
               <span>Analytics & Prediction</span>
@@ -58,6 +62,20 @@ export default function Sidebar({ role = 'STUDENT' }) {
               <span className="link-icon">👥</span>
               <span>Student Management</span>
             </NavLink>
+            <NavLink to="/teacher/attendance" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <span className="link-icon">📅</span>
+              <span>Attendance Register</span>
+            </NavLink>
+            <NavLink to="/teacher/assessments" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <span className="link-icon">📝</span>
+              <span>Assessments & Grading</span>
+            </NavLink>
+
+            <span className="sidebar-section-label" style={{ marginTop: '0.75rem' }}>AI & Intelligence</span>
+            <NavLink to="/teacher/deep-learning" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <span className="link-icon">🧠</span>
+              <span>Cohort Deep Learning</span>
+            </NavLink>
             <NavLink to="/teacher/documents" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
               <span className="link-icon">📚</span>
               <span>Knowledge Base & PDFs</span>
@@ -71,14 +89,22 @@ export default function Sidebar({ role = 'STUDENT' }) {
 
         {normRole === 'ADMIN' && (
           <>
-            <span className="sidebar-section-label">Administration</span>
+            <span className="sidebar-section-label">Governance Portal</span>
             <NavLink to="/admin/dashboard" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
               <span className="link-icon">🏛️</span>
               <span>Institutional Overview</span>
             </NavLink>
             <NavLink to="/admin/users" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
               <span className="link-icon">👥</span>
-              <span>User Management</span>
+              <span>User Administration</span>
+            </NavLink>
+            <NavLink to="/admin/courses" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <span className="link-icon">📖</span>
+              <span>Curriculum & Courses</span>
+            </NavLink>
+            <NavLink to="/admin/system-health" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <span className="link-icon">🖥️</span>
+              <span>Infrastructure & DB</span>
             </NavLink>
             <NavLink to="/teacher/documents" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
               <span className="link-icon">📚</span>

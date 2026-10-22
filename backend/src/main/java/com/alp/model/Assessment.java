@@ -21,16 +21,20 @@ import java.util.List;
  * @version 1.0.0
  * @since August 2026
  */
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 @Entity
 @Table(name = "assessments")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Assessment {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "assessment_id")
     private Long id;
 
     @NotBlank(message = "Assessment code is required")
@@ -56,8 +60,9 @@ public class Assessment {
     @Builder.Default
     private Double passingMarks = 40.0;
 
-    @Column(name = "assessment_date", nullable = false)
-    private LocalDateTime assessmentDate;
+    @Column(name = "assessment_date")
+    @Builder.Default
+    private LocalDateTime assessmentDate = LocalDateTime.now();
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "course_id", nullable = false)
@@ -68,7 +73,7 @@ public class Assessment {
     private Subject subject;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "teacher_id", nullable = false)
+    @JoinColumn(name = "teacher_id")
     private Teacher createdBy_user;
 
     @Column(length = 50)
@@ -89,6 +94,7 @@ public class Assessment {
 
     @OneToMany(mappedBy = "assessment", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     @Builder.Default
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private List<AssessmentResult> results = new ArrayList<>();
 
     /**

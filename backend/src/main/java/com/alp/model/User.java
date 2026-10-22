@@ -22,6 +22,8 @@ import java.time.LocalDateTime;
  * @version 1.0.0
  * @since August 2026
  */
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 @Entity
 @Table(name = "users")
 @Data
@@ -30,6 +32,7 @@ import java.time.LocalDateTime;
 @Builder
 @Inheritance(strategy = InheritanceType.SINGLE_TABLE)
 @DiscriminatorColumn(name = "role", discriminatorType = DiscriminatorType.STRING)
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class User {
 
     @Id
@@ -41,9 +44,9 @@ public class User {
     @Column(nullable = false, length = 100)
     private String firstName;
 
-    @NotBlank(message = "Last name is required")
     @Column(nullable = false, length = 100)
-    private String lastName;
+    @Builder.Default
+    private String lastName = "";
 
     @Email(message = "Email should be valid")
     @NotBlank(message = "Email is required")
@@ -54,7 +57,7 @@ public class User {
     @JsonIgnore
     private String password;
 
-    @Pattern(regexp = "^\\+?[1-9]\\d{1,14}$", message = "Phone number should be valid")
+    @Pattern(regexp = "^(\\+?[0-9\\s\\-]{7,20})?$", message = "Phone number should be valid")
     @Column(length = 20)
     private String phoneNumber;
 

@@ -80,7 +80,9 @@ export const recordAttendance = async (data) => api.post('/attendance', data)
 
 // --- Assessment APIs ---
 export const getAssessments = async () => api.get('/assessments')
+export const createAssessment = async (data) => api.post('/assessments', data)
 export const getStudentAssessmentResults = async (studentId) => api.get(`/assessments/student/${studentId}/results`)
+export const recordAssessmentResult = async (assessmentId, studentId, data) => api.post(`/assessments/${assessmentId}/student/${studentId}/results`, data)
 
 // --- Learning Gaps APIs ---
 export const getLearningGaps = async (studentId) => api.get(`/learning-gaps/student/${studentId}`)
@@ -124,4 +126,15 @@ export const uploadRAGDocument = async (formData) => aiApi.post('/rag/documents/
 export const deleteRAGDocument = async (docId) => aiApi.delete(`/rag/documents/${docId}`)
 export const reindexRAG = async () => aiApi.post('/rag/reindex')
 
+// --- Deep Learning Neural Engine APIs ---
+export const predictDeepLearning = async (data) => aiApi.post('/deep-learning/predict', data)
+export const simulateDeepLearning = async (data) => aiApi.post('/deep-learning/simulate', data)
+export const getDeepLearningArchitecture = async () => aiApi.get('/deep-learning/architecture')
+export const analyzeCohortDeepLearning = async (students) => aiApi.post('/deep-learning/cohort', { students })
+
+// --- System & Course Management APIs ---
+export const createCourse = async (data) => api.post('/courses', data)
+export const getSystemHealth = async () => api.get('/health')
+
 export default api
+
